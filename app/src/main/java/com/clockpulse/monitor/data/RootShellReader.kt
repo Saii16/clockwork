@@ -29,26 +29,26 @@ class RootShellReader {
     fun readTelemetry(): String? {
         return try {
             ensureSession()
-            val script = buildString {
-                append("echo '---CPUS---'; ")
-                append("for d in /sys/devices/system/cpu/cpu[0-9]*; do ")
-                append("c=${'$'}{d##*cpu}; ")
-                append("on=1; [ -f "${'$'}d/online" ] && on=$(cat "${'$'}d/online" 2>/dev/null || echo 1); ")
-                append("cur=$(cat "${'$'}d/cpufreq/scaling_cur_freq" 2>/dev/null || echo 0); ")
-                append("min=$(cat "${'$'}d/cpufreq/cpuinfo_min_freq" 2>/dev/null || echo 0); ")
-                append("max=$(cat "${'$'}d/cpufreq/cpuinfo_max_freq" 2>/dev/null || echo 0); ")
-                append("gov=$(cat "${'$'}d/cpufreq/scaling_governor" 2>/dev/null || echo unknown); ")
-                append("echo "${'$'}c|${'$'}on|${'$'}cur|${'$'}min|${'$'}max|${'$'}gov"; ")
-                append("done; ")
-                append("echo '---GPU---'; ")
-                append("if [ -r /sys/class/kgsl/kgsl-3d0/gpuclk ]; then ")
-                append("echo "Adreno (KGSL)|$(cat /sys/class/kgsl/kgsl-3d0/gpuclk 2>/dev/null)|$(cat /sys/class/kgsl/kgsl-3d0/max_gpuclk 2>/dev/null || echo 0)|$(cat /sys/class/kgsl/kgsl-3d0/min_gpuclk 2>/dev/null || echo 0)|$(cat /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage 2>/dev/null || echo '')|/sys/class/kgsl/kgsl-3d0/gpuclk"; ")
-                append("else ")
-                append("for g in /sys/class/devfreq/*gpu* /sys/class/devfreq/*mali*; do ")
-                append("[ -r "${'$'}g/cur_freq" ] && echo "GPU (${'$'}{g##*/})|$(cat "${'$'}g/cur_freq" 2>/dev/null)|$(cat "${'$'}g/max_freq" 2>/dev/null || echo 0)|$(cat "${'$'}g/min_freq" 2>/dev/null || echo 0)|$(cat "${'$'}g/load" 2>/dev/null || echo '')|${'$'}g/cur_freq" && break; ")
-                append("done; ")
-                append("fi")
-            }
+            val script = """
+                echo '---CPUS---'
+                for d in /sys/devices/system/cpu/cpu[0-9]*; do
+                  c=${'$'}{d##*cpu}
+                  on=1; [ -f "${'$'}d/online" ] && on=$(cat "${'$'}d/online" 2>/dev/null || echo 1)
+                  cur=$(cat "${'$'}d/cpufreq/scaling_cur_freq" 2>/dev/null || echo 0)
+                  min=$(cat "${'$'}d/cpufreq/cpuinfo_min_freq" 2>/dev/null || echo 0)
+                  max=$(cat "${'$'}d/cpufreq/cpuinfo_max_freq" 2>/dev/null || echo 0)
+                  gov=$(cat "${'$'}d/cpufreq/scaling_governor" 2>/dev/null || echo unknown)
+                  echo "${'$'}c|${'$'}on|${'$'}cur|${'$'}min|${'$'}max|${'$'}gov"
+                done
+                echo '---GPU---'
+                if [ -r /sys/class/kgsl/kgsl-3d0/gpuclk ]; then
+                  echo "Adreno (KGSL)|$(cat /sys/class/kgsl/kgsl-3d0/gpuclk 2>/dev/null)|$(cat /sys/class/kgsl/kgsl-3d0/max_gpuclk 2>/dev/null || echo 0)|$(cat /sys/class/kgsl/kgsl-3d0/min_gpuclk 2>/dev/null || echo 0)|$(cat /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage 2>/dev/null || echo '')|/sys/class/kgsl/kgsl-3d0/gpuclk"
+                else
+                  for g in /sys/class/devfreq/*gpu* /sys/class/devfreq/*mali*; do
+                    [ -r "${'$'}g/cur_freq" ] && echo "GPU (${'$'}{g##*/})|$(cat "${'$'}g/cur_freq" 2>/dev/null)|$(cat "${'$'}g/max_freq" 2>/dev/null || echo 0)|$(cat "${'$'}g/min_freq" 2>/dev/null || echo 0)|$(cat "${'$'}g/load" 2>/dev/null || echo '')|${'$'}g/cur_freq" && break
+                  done
+                fi
+            """.trimIndent()
             execCommand(script)
         } catch (_: Exception) {
             close()
@@ -69,16 +69,14 @@ class RootShellReader {
         val w = writer ?: throw IllegalStateException("No root writer")
         val r = reader ?: throw IllegalStateException("No root reader")
         val marker = "__END_CLOCKPULSE__"
-        w.write("$cmd; echo $marker
-")
+        w.write("$cmd\necho $marker\n")
         w.flush()
 
         val sb = StringBuilder()
         while (true) {
             val line = r.readLine() ?: break
             if (line.trim() == marker) break
-            sb.append(line).append('
-')
+            sb.append(line).append('\n')
         }
         return sb.toString()
     }
@@ -86,8 +84,7 @@ class RootShellReader {
     @Synchronized
     fun close() {
         try {
-            writer?.write("exit
-")
+            writer?.write("exit\n")
             writer?.flush()
         } catch (_: Exception) {
         }
