@@ -1,0 +1,3 @@
+-keep class com.clockpulse.monitor.shizuku.ClockMonitorUserService { *; }
+-keep interface com.clockpulse.monitor.IClockMonitorService { *; }
+-keep class com.clockpulse.monitor.IClockMonitorService$Stub { *; }
